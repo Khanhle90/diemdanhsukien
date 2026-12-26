@@ -308,16 +308,23 @@
         <p class="text-[11px] text-slate-500 mb-3 italic">Hãy chụp ảnh rõ mặt ở vị trí có tên trường hoặc sân khấu của trường</p>
         
         <div class="space-y-3">
-          <button onclick="startSelfieCamera()" id="btnStartCamera" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs py-2.5 rounded-lg font-bold flex items-center justify-center space-x-1.5 shadow">
-            <i class="ph ph-camera text-base"></i>
-            <span>Chụp ảnh</span>
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="startSelfieCamera()" id="btnStartCamera" class="bg-slate-800 hover:bg-slate-900 text-white text-xs py-2.5 rounded-lg font-bold flex items-center justify-center space-x-1 shadow">
+              <i class="ph ph-video-camera text-base"></i>
+              <span>Bật Camera Web</span>
+            </button>
+            <button onclick="captureSelfieWithWatermark()" id="btnCaptureSelfie" disabled class="bg-indigo-600 disabled:opacity-50 text-white text-xs py-2.5 rounded-lg font-bold flex items-center justify-center space-x-1 shadow">
+              <i class="ph ph-aperture text-base"></i>
+              <span>Chụp & Đóng dấu</span>
+            </button>
+          </div>
 
           <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-slate-300">
+            <video id="selfieVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
             <img id="selfiePreview" class="w-full h-full object-cover hidden" alt="" />
             <div id="cameraPlaceholder" class="text-slate-400 text-center p-4">
               <i class="ph ph-camera text-4xl mb-1"></i>
-              <p class="text-xs">Bấm "Chụp ảnh" ở trên để chụp ảnh</p>
+              <p class="text-xs">Bấm "Bật Camera Web" ở trên để chụp ảnh</p>
             </div>
             <canvas id="watermarkCanvas" class="hidden"></canvas>
           </div>
@@ -327,21 +334,6 @@
             <span>Gửi Ảnh Lên Hệ Thống</span>
           </button>
           <div id="uploadStatusText" class="text-xs text-center font-medium"></div>
-        </div>
-      </div>
-
-      <!-- Fullscreen Camera Modal -->
-      <div id="selfieCameraModal" class="fixed inset-0 z-50 bg-black hidden flex flex-col">
-        <div class="relative flex-1 w-full h-full overflow-hidden">
-          <video id="selfieVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-          <button onclick="closeSelfieCamera()" aria-label="Đóng camera" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70">
-            <i class="ph ph-x text-2xl"></i>
-          </button>
-          <div class="absolute bottom-8 inset-x-0 flex items-center justify-center">
-            <button onclick="captureSelfieWithWatermark()" id="btnCaptureSelfie" aria-label="Chụp ảnh" class="w-20 h-20 rounded-full border-4 border-white bg-transparent flex items-center justify-center p-1 shadow-lg active:scale-95 transition-transform">
-              <span class="w-full h-full rounded-full bg-red-600 block"></span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -628,7 +620,7 @@
     /**
      * LINK WEB APP CHÍNH THỨC CỦA BẠN:
      */
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz1_5Il4Ur_Q3HRqpGximajr6xceCvTHMw9CFO0qGdgmVPMxNOtrc6l8eLQbSH1Equq/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbySYCvcT5YlGk_7aPKqUQYeYmko93k7Bby9bvnuKoNNkieQeKwQ8OQEtYllNlgYHsKFZw/exec";
     const IMGBB_API_KEY = "9b4a10db15d694a88f3aa0d1ffbc0669";
 
     let currentUser = null;
@@ -1571,26 +1563,22 @@
 
     // --- CHỤP ẢNH SELFIE ---
     async function startSelfieCamera() {
-      const school = document.getElementById("ctvSchoolSelect").value;
-      if (!school) {
-        showFullScreenAlert({
-          statusType: "warning",
-          title: "CHƯA CHỌN TRƯỜNG",
-          subtitle: "Vui lòng chọn trường trước khi chụp ảnh!"
-        });
-        return;
-      }
-
-      const modal = document.getElementById("selfieCameraModal");
       const video = document.getElementById("selfieVideo");
+      const placeholder = document.getElementById("cameraPlaceholder");
+      const preview = document.getElementById("selfiePreview");
+
+      preview.classList.add("hidden");
+      video.classList.add("hidden");
+      placeholder.classList.remove("hidden");
 
       try {
         selfieStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
         video.srcObject = selfieStream;
-        modal.classList.remove("hidden");
+        video.classList.remove("hidden");
+        placeholder.classList.add("hidden");
         await video.play();
+        document.getElementById("btnCaptureSelfie").disabled = false;
       } catch (e) {
-        closeSelfieCamera();
         showFullScreenAlert({
           statusType: "warning",
           title: "KHÔNG THỂ BẬT CAMERA",
@@ -1599,19 +1587,9 @@
       }
     }
 
-    function closeSelfieCamera() {
-      const modal = document.getElementById("selfieCameraModal");
-      if (modal) modal.classList.add("hidden");
-      if (selfieStream) {
-        selfieStream.getTracks().forEach(t => t.stop());
-        selfieStream = null;
-      }
-    }
-
     function captureSelfieWithWatermark() {
       const school = document.getElementById("ctvSchoolSelect").value;
       if (!school) {
-        closeSelfieCamera();
         showFullScreenAlert({
           statusType: "warning",
           title: "CHƯA CHỌN TRƯỜNG",
@@ -1657,10 +1635,12 @@
       const preview = document.getElementById("selfiePreview");
       preview.src = capturedWatermarkedBase64;
       preview.classList.remove("hidden");
+      document.getElementById("selfieVideo").classList.add("hidden");
       document.getElementById("cameraPlaceholder").classList.add("hidden");
       document.getElementById("btnUploadSelfie").classList.remove("hidden");
+      document.getElementById("btnCaptureSelfie").disabled = true;
 
-      closeSelfieCamera();
+      if (selfieStream) selfieStream.getTracks().forEach(t => t.stop());
     }
 
     async function uploadSelfieImage() {
