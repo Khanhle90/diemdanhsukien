@@ -53,10 +53,20 @@
 </head>
 <body class="bg-slate-100 text-slate-800 pb-28 select-none">
 
+  <!-- ================= MODAL ẢNH HƯỚNG DẪN ================= -->
+  <div id="guideImageModal" onclick="if(event.target === this) closeGuideModal()" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4">
+    <div class="relative max-w-md w-full max-h-[90vh] flex flex-col items-center">
+      <button onclick="closeGuideModal()" aria-label="Đóng hướng dẫn" class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-white text-slate-800 shadow-lg flex items-center justify-center hover:bg-slate-100">
+        <i class="ph ph-x text-xl"></i>
+      </button>
+      <img id="guideImageEl" src="" alt="Hướng dẫn sử dụng" class="max-h-[85vh] w-auto rounded-xl shadow-2xl object-contain bg-white" />
+    </div>
+  </div>
+
   <!-- ================= HEADER APP ================= -->
   <header class="bg-indigo-700 text-white px-4 py-3 sticky top-0 z-40 shadow flex justify-between items-center">
     <div class="flex items-center space-x-2">
-      <i class="ph ph-identification-badge text-2xl text-yellow-300"></i>
+      <img src="LogoABA.png" alt="Logo ABA" onclick="openGuideModal()" title="Xem hướng dẫn" class="w-8 h-8 object-contain rounded cursor-pointer" />
       <div>
         <h1 class="text-base font-bold leading-none">ĐIỂM DANH SỰ KIỆN</h1>
         <p id="headerUserSub" class="text-xs text-indigo-200 mt-0.5">Chưa đăng nhập</p>
@@ -539,11 +549,19 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày thực hiện</label>
-                <input type="date" id="adminProgStart" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500">
+                <div class="relative w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white flex items-center justify-between focus-within:ring-2 focus-within:ring-indigo-500">
+                  <span id="adminProgStartText" class="text-slate-400">dd/mm/yyyy</span>
+                  <i class="ph ph-calendar-blank text-slate-600 text-base"></i>
+                  <input type="date" id="adminProgStart" oninput="syncAdminEndDate()" onchange="syncAdminEndDate()" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                </div>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày kết thúc</label>
-                <input type="date" id="adminProgEnd" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500">
+                <div class="relative w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white flex items-center justify-between focus-within:ring-2 focus-within:ring-indigo-500">
+                  <span id="adminProgEndText" class="text-slate-400">dd/mm/yyyy</span>
+                  <i class="ph ph-calendar-blank text-slate-600 text-base"></i>
+                  <input type="date" id="adminProgEnd" oninput="this.dataset.manual='1'; updateAdminDateDisplay();" onchange="this.dataset.manual='1'; updateAdminDateDisplay();" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                </div>
               </div>
             </div>
 
@@ -2461,6 +2479,56 @@
       }
     }
 
+    function openGuideModal() {
+      const ua = navigator.userAgent || "";
+      const isIPhone = /iPhone/i.test(ua);
+      const imgSrc = isIPhone ? "huongdaniphone.png" : "huongdanandroin.png";
+      const img = document.getElementById("guideImageEl");
+      const modal = document.getElementById("guideImageModal");
+      if (img && modal) {
+        img.src = imgSrc;
+        modal.classList.remove("hidden");
+      }
+    }
+
+    function closeGuideModal() {
+      const modal = document.getElementById("guideImageModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function formatDateDDMMYYYY(dateStr) {
+      if (!dateStr) return "";
+      const parts = String(dateStr).split("-");
+      if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      return dateStr;
+    }
+
+    function updateAdminDateDisplay() {
+      const startEl = document.getElementById("adminProgStart");
+      const endEl = document.getElementById("adminProgEnd");
+      const startText = document.getElementById("adminProgStartText");
+      const endText = document.getElementById("adminProgEndText");
+      if (startText && startEl) {
+        startText.textContent = startEl.value ? formatDateDDMMYYYY(startEl.value) : "dd/mm/yyyy";
+        startText.className = startEl.value ? "text-slate-800" : "text-slate-400";
+      }
+      if (endText && endEl) {
+        endText.textContent = endEl.value ? formatDateDDMMYYYY(endEl.value) : "dd/mm/yyyy";
+        endText.className = endEl.value ? "text-slate-800" : "text-slate-400";
+      }
+    }
+
+    function syncAdminEndDate() {
+      const startEl = document.getElementById("adminProgStart");
+      const endEl = document.getElementById("adminProgEnd");
+      if (!startEl || !endEl) return;
+      if (!endEl.value || !endEl.dataset.manual || endEl.value < startEl.value) {
+        endEl.value = startEl.value;
+        delete endEl.dataset.manual;
+      }
+      updateAdminDateDisplay();
+    }
+
     function resetAdminForm() {
       const elId = document.getElementById("adminProgId");
       const elName = document.getElementById("adminProgName");
@@ -2473,8 +2541,9 @@
       if (elId) elId.value = "";
       if (elName) elName.value = "";
       if (elStart) elStart.value = "";
-      if (elEnd) elEnd.value = "";
+      if (elEnd) { elEnd.value = ""; delete elEnd.dataset.manual; }
       if (elPin) elPin.value = "";
+      updateAdminDateDisplay();
       if (elTitle) elTitle.innerText = "Tạo Mới Chương Trình";
       if (btnSubmit) btnSubmit.innerText = "Lưu Chương Trình";
     }
@@ -2527,7 +2596,7 @@
         <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center text-xs">
           <div>
             <p class="font-bold text-slate-800">${p.name}</p>
-            <p class="text-slate-500 mt-0.5">Lịch: ${p.startDate} ${p.endDate !== p.startDate ? 'đến ' + p.endDate : ''}</p>
+            <p class="text-slate-500 mt-0.5">Lịch: ${formatDateDDMMYYYY(p.startDate)} ${p.endDate && p.endDate !== p.startDate ? 'đến ' + formatDateDDMMYYYY(p.endDate) : ''}</p>
             <p class="text-indigo-600 font-semibold mt-0.5">PIN quét: ${p.pin}</p>
           </div>
           <div class="flex items-center space-x-1.5">
@@ -2572,6 +2641,7 @@
       if (elId) elId.value = p.id;
       if (elName) elName.value = p.name || "";
       if (elStart) elStart.value = formatToDateInput(p.startDate);
+      updateAdminDateDisplay();
       if (elEnd) elEnd.value = formatToDateInput(p.endDate || p.startDate);
       if (elPin) elPin.value = p.pin || "";
 
